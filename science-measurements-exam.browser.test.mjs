@@ -51,7 +51,8 @@ test('Science exam on mobile: catalog, numeric and radio answers, draft, retry, 
       }
     };
     await capture('science-start');
-    await page.clock.install();
+    await page.clock.install({ time: new Date('2026-12-29T10:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-12-29T10:01:00Z'));
     await page.locator('#begin').click();
     assert.match(await page.locator('#name-error').innerText(), /יש לכתוב שם/);
     await page.locator('#student-name').fill('Science QA');
@@ -88,8 +89,21 @@ test('Science exam on mobile: catalog, numeric and radio answers, draft, retry, 
         assert.deepEqual((await draft()).choiceOrders, initial.choiceOrders);
         assert.equal(await page.locator(q.type === 'fill' ? '#number-answer' : '#choices input').first().isDisabled(), true);
         await page.locator('#next').click();
+      } else if (index === 1) {
+        await page.clock.runFor(4999);
+        assert.equal(await page.locator('#choice-feedback').isVisible(), true);
+        assert.equal(await page.locator('#question-title').innerText(), q.prompt);
+        await page.clock.runFor(1);
+        assert.equal(await page.locator('#question-title').innerText(), byId.get(initial.order[index + 1]).prompt);
+      } else if (index === 2) {
+        await page.locator('#next').click();
+        assert.equal(await page.locator('#question-title').innerText(), byId.get(initial.order[index + 1]).prompt);
+        await page.locator('#previous').click();
+        await page.clock.runFor(5000);
+        assert.equal(await page.locator('#question-title').innerText(), q.prompt, 'manual navigation cancels the pending advance');
+        await page.locator('#next').click();
       } else {
-        await page.clock.fastForward(1501);
+        await page.clock.runFor(5000);
       }
     }
     await page.locator('#finish').click();

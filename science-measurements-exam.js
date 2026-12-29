@@ -86,9 +86,16 @@
   // Visible timer (docs/TESTING.md §6): counts up from the stored start time, so a reload keeps it running.
   const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   setInterval(() => { if (startedAt && !finished) $('timer').textContent = clock(Date.now() - Date.parse(startedAt)); }, 1000);
-  // After a submitted answer the verdict stays on screen for a moment, then the next question opens.
-  const advance = q => { clearTimeout(advanceTimer); advanceTimer = setTimeout(() => { if (ordered[current] === q) current === total - 1 ? review() : questionAt(current + 1); }, 1500); };
+  const goNext = () => current === total - 1 ? review() : questionAt(current + 1);
+  // Leave the verdict visible for five seconds unless the student navigates sooner.
+  function advance(q) {
+    clearTimeout(advanceTimer);
+    advanceTimer = setTimeout(() => {
+      if (ordered[current] === q) goNext();
+    }, 5000);
+  }
   function show(id, focusId) {
+    clearTimeout(advanceTimer);
     document.querySelectorAll('.stage').forEach(el => el.classList.toggle('active', el.id === id));
     window.scrollTo(0, 0);
     if (focusId) $(focusId).focus({ preventScroll: true });
@@ -131,7 +138,6 @@
     advance(q);
   }
   function questionAt(index) {
-    clearTimeout(advanceTimer);
     current = index;
     const q = ordered[index];
     if (startedAt && !finished) $('timer').textContent = clock(Date.now() - Date.parse(startedAt));
@@ -166,7 +172,6 @@
     persist(); show('question-stage', 'question-title');
   }
   function review() {
-    clearTimeout(advanceTimer);
     const missing = ordered.filter(q => !isLocked(q)).length;
     ExamResult.renderCompletion(missing);
     show('review', 'review-title');
@@ -206,7 +211,7 @@
   $('work').addEventListener('input', () => { const q = ordered[current]; if (isLocked(q)) return; work[q.id] = $('work').value; persist(); });
   $('confirm').addEventListener('click', confirmAnswer);
   $('previous').addEventListener('click', () => current === 0 ? show('start', 'page-title') : questionAt(current - 1));
-  $('next').addEventListener('click', () => current === total - 1 ? review() : questionAt(current + 1));
+  $('next').addEventListener('click', goNext);
   $('back-to-questions').addEventListener('click', () => questionAt(current));
   $('finish').addEventListener('click', () => {
     if (ordered.some(q => !isLocked(q))) { $('review-error').textContent = 'יש להשלים את כל התשובות לפני הסיום. אפשר לחזור לשאלות ולהשלים את החסר.'; return; }
