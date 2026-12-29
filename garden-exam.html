@@ -119,9 +119,9 @@
       </article>
       <div class="name-box">
         <label for="student-name">שם התלמיד או התלמידה</label>
-        <input id="student-name" type="text" autocomplete="name" placeholder="כתבו את השם כאן" maxlength="100">
+        <input id="student-name" type="text" autocomplete="off" placeholder="כתבו את השם כאן" maxlength="100">
         <p class="field-note">השם יעזור לזהות למי שייכות התשובות.</p>
-        <p class="privacy">הטיוטה נשמרת בלשונית זו. בסיום המבחן השם והתשובות נשלחים למורה אוטומטית.</p>
+        <p class="privacy">התשובות נשמרות במהלך הסבב. רענון העמוד מתחיל סבב חדש. בסיום המבחן השם והתשובות נשלחים למורה אוטומטית.</p>
         <p class="error" id="name-error" role="alert"></p>
       </div>
       <div class="actions"><button class="button primary" id="begin" type="button">מתחילים לענות</button></div>
@@ -163,7 +163,7 @@
 
     <footer class="footer">בהצלחה!</footer>
   </main>
-  <script src="quiz-core.js?v=3"></script>
+  <script src="quiz-core.js?v=4"></script>
   <script src="content-api.js?v=3"></script>
   <script src="exam-result.js?v=3"></script>
   <script>
@@ -202,8 +202,7 @@
     const examId = 'hebrew-v1-garden';
     const total = questions.length;
     const byId = id => document.getElementById(id);
-    let saved = {};
-    try { saved = JSON.parse(sessionStorage.getItem(storageKey)) || {}; } catch (_) { saved = {}; }
+    const saved = QuizCore.freshExamEntry(storageKey);
     // docs/TESTING.md §4: the questions are shuffled per student; the order (original indexes) is kept in the draft.
     const validOrder = Array.isArray(saved.order) && saved.order.length === total && new Set(saved.order).size === total && saved.order.every(i => Number.isInteger(i) && i >= 0 && i < total);
     // answers, flags and locked are keyed by the original question index
@@ -226,7 +225,7 @@
     const firstOpen = answers.findIndex((a, i) => i >= total || !(a || '').trim());
     let current = validOrder && Number.isInteger(saved.current) ? Math.max(0, Math.min(total - 1, saved.current)) : legacyDraft ? Math.max(0, Math.min(total - 1, firstOpen === -1 ? answers.length < total ? answers.length : total - 1 : firstOpen)) : 0;
     let advanceTimer = 0;
-    if (!byId('student-name').value) byId('student-name').value = typeof saved.name === 'string' ? saved.name.slice(0, 100) : '';
+    byId('student-name').value = '';
     byId('article-copy').innerHTML = byId('article').innerHTML;
     const answered = i => typeof answers[i] === 'string' && answers[i].trim().length > 0;
     const answerText = i => answered(i) ? answers[i].trim() : 'לא נכתבה תשובה';

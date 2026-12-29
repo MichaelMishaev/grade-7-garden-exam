@@ -597,6 +597,7 @@ const references = {
 const sourceIn = { pdf: 'בסיכום', passage: 'בטקסט', site: 'באתר התרגול' };
 
 const byId = id => document.getElementById(id);
+QuizCore.freshExamEntry();
 const quizKey = new URLSearchParams(location.search).get('quiz');
 const inlineQuiz = Object.hasOwn(quizzes, quizKey) ? quizzes[quizKey] : undefined;
 let selectedQuiz = inlineQuiz;
@@ -718,7 +719,7 @@ init();
 function startRound(questions, full = true) {
   roundQuestions = questions;
   fullRound = full;
-  queue = (isPhysics ? questions : shuffled(questions)).map(shuffleQuestion);
+  queue = shuffled(questions).map(shuffleQuestion);
   results = {};
   roundAnswers = [];
   picks = [];

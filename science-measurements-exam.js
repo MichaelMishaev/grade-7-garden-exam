@@ -17,15 +17,22 @@
     {"id": "science-measurements-15", "topic": "מדידת נפח", "difficulty": "hard", "prompt": "במשורה יש 100 מ״ל מים. לאחר שמכניסים גוף מוצק ששוקע כולו, בלי שיישפכו מים, הקריאה היא 135 מ״ל. נפח הגוף הוא 135 מ״ל.", "type": "truefalse", "choices": ["נכון", "לא נכון"], "correct": 1, "explanation": {"he": "הקריאה הסופית כוללת את המים. נפח הגוף שווה להפרש בין הקריאות. 135 פחות 100 הם 35 מ״ל."}, "ref": {"id": "science-measurements-study", "part": "מדידת נפח"}}
   ];
   const $ = id => document.getElementById(id);
-  const inlineQuestions = questions;
+  const round = window.ScienceRound;
+  if (document.body.hasAttribute('data-science-round') && !round) {
+    $('name-error').textContent = 'לא הצלחנו לטעון את השאלות. אפשר לרענן את הדף ולנסות שוב.';
+    return;
+  }
+  const examId = round?.examId ?? 'science-v1-measurements';
+  const keyPrefix = round ? 'science-measurements-round' : 'science-measurements-exam';
+  QuizCore.freshExamEntry(`${keyPrefix}-draft-v1`);
+  const inlineQuestions = round ? round.bank(questions) : questions;
   const contentApi = window.ContentApi;
   (contentApi && contentApi.useApi()
-    ? contentApi.loadContent('exams/science-v1-measurements', null, { valid: exam => contentApi.examFromApi(exam, inlineQuestions) !== null })
+    ? contentApi.loadContent(`exams/${examId}`, null, { valid: exam => contentApi.examFromApi(exam, inlineQuestions) !== null })
       .then(exam => (exam && contentApi.examFromApi(exam, inlineQuestions)) || inlineQuestions, () => inlineQuestions)
     : Promise.resolve(inlineQuestions)
-  ).then(questions => {
-  const storageKey = 'science-measurements-exam-draft-v1';
-  const examId = 'science-v1-measurements';
+  ).then(bank => {
+  const previousRoundKey = `${keyPrefix}-previous-v1`;
   const referenceTitle = 'סיכום הכנה במדעים';
   // Test details for the teacher's email (docs/TESTING.md §8) and the attempt number for this name (docs/TESTING.md §1).
   const attemptKey = 'prepx-attempts-v1';
@@ -37,34 +44,32 @@
     correctAnswer: correctText(q),
     reference: `${referenceTitle}, ${q.ref.part}`
   });
-  const total = questions.length;
-  const ids = new Set(questions.map(q => q.id));
-  let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)) || {}; } catch (_) {}
-  const known = obj => obj && typeof obj === 'object' && !Array.isArray(obj) ? Object.fromEntries(Object.entries(obj).filter(([id]) => ids.has(id))) : {};
-  const validOrder = Array.isArray(saved.order) && saved.order.length === total && new Set(saved.order).size === total && saved.order.every(id => ids.has(id));
-  const order = validOrder ? saved.order : QuizCore.shuffled(questions).map(q => q.id);
-  const ordered = order.map(id => questions.find(q => q.id === id));
-  const choiceOrders = {};
-  ordered.filter(q => q.choices).forEach(q => {
-    const previous = validOrder && saved.choiceOrders?.[q.id];
-    choiceOrders[q.id] = Array.isArray(previous) && previous.length === q.choices.length && new Set(previous).size === previous.length && previous.every(i => Number.isInteger(i) && i >= 0 && i < q.choices.length) ? previous : QuizCore.shuffled(q.choices.map((_, i) => i));
-  });
-  const answers = known(saved.answers);
-  const work = known(saved.work);
-  let current = Number.isInteger(saved.current) ? Math.max(0, Math.min(total - 1, saved.current)) : 0;
-  let finished = saved.finished === true;
-  const validStamp = v => typeof v === 'string' && Number.isFinite(Date.parse(v));
-  let startedAt = validStamp(saved.startedAt) ? saved.startedAt : '';
-  let finishedAt = finished && validStamp(saved.finishedAt) ? saved.finishedAt : '';
+  const total = round?.count ?? bank.length;
+  const byId = new Map(bank.map(q => [q.id, q]));
+  let previousIds = [];
+  if (round) {
+    try { previousIds = JSON.parse(sessionStorage.getItem(previousRoundKey)) ?? []; } catch (_) {}
+  }
+  const order = round
+    ? round.select(bank, Array.isArray(previousIds) ? previousIds : [])
+    : QuizCore.shuffled(bank).map(q => q.id);
+  const ordered = order.map(id => byId.get(id));
+  const choiceOrders = Object.fromEntries(ordered.filter(q => q.choices).map(q =>
+    [q.id, QuizCore.shuffled(q.choices.map((_, i) => i))]));
+  const answers = {};
+  const work = {};
+  let current = 0;
+  let finished = false;
+  let startedAt = '';
+  let finishedAt = '';
   let sending = false;
   // A choice locks immediately. Numeric answers lock on confirmation.
-  const locked = new Set(Array.isArray(saved.locked) ? saved.locked.filter(id => ids.has(id)) : []);
-  let sent = saved.sent === true;
-  let resultToken = finished ? saved.resultToken : undefined;
-  let grading = saved.grading && typeof saved.grading === 'object' ? saved.grading : { status: 'none', scores: {} };
+  const locked = new Set();
+  let sent = false;
+  let resultToken;
+  let grading = { status: 'none', scores: {} };
   let advanceTimer = 0;
-  if (!$('student-name').value) $('student-name').value = typeof saved.name === 'string' ? saved.name.slice(0, 100) : '';
+  $('student-name').value = '';
   $('article-copy').innerHTML = $('article').innerHTML;
   const answered = q => q.choices
     ? Number.isInteger(answers[q.id]) && answers[q.id] >= 0 && answers[q.id] < q.choices.length
@@ -79,14 +84,15 @@
     const steps = typeof work[q.id] === 'string' ? work[q.id].trim() : '';
     return steps ? `${answers[q.id].trim()}\nדרך חישוב: ${steps}` : answers[q.id].trim();
   };
-  const isLocked = q => q.choices ? answered(q) : locked.has(q.id);
-  function persist() {
-    try { sessionStorage.setItem(storageKey, JSON.stringify({ name: $('student-name').value, order, choiceOrders, answers, work, locked: [...locked], current, finished, sent, grading, startedAt, finishedAt, resultToken })); } catch (_) {}
-  }
-  // Visible timer (docs/TESTING.md §6): counts up from the stored start time, so a reload keeps it running.
+  const isLocked = q => answered(q) && (Boolean(q.choices) || locked.has(q.id));
+  // The timer counts up for the current attempt.
   const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
   setInterval(() => { if (startedAt && !finished) $('timer').textContent = clock(Date.now() - Date.parse(startedAt)); }, 1000);
-  const goNext = () => current === total - 1 ? review() : questionAt(current + 1);
+  function goNext() {
+    if (finished || !isLocked(ordered[current])) return;
+    if (current === total - 1) finish();
+    else questionAt(current + 1);
+  }
   // Leave the verdict visible for five seconds unless the student navigates sooner.
   function advance(q) {
     clearTimeout(advanceTimer);
@@ -118,9 +124,14 @@
     });
     showVerdict(ok, q);
   }
+  const canConfirmNumber = q => Number.isFinite(NumericAnswer.parseNumber(answers[q.id]));
   function syncConfirm(q) {
     $('confirm').hidden = q.type !== 'fill';
-    $('confirm').disabled = isLocked(q) || !answered(q);
+    $('confirm').disabled = isLocked(q) || !canConfirmNumber(q);
+  }
+  function syncNext(q) {
+    $('next').disabled = !isLocked(q);
+    $('next').textContent = current === total - 1 ? 'לסיום המבחן' : 'לשאלה הבאה';
   }
   function showNumberFeedback(q) {
     $('number-answer').disabled = true;
@@ -129,12 +140,12 @@
   }
   function confirmAnswer() {
     const q = ordered[current];
-    if (q.type !== 'fill' || isLocked(q) || !answered(q)) return;
+    if (q.type !== 'fill' || isLocked(q) || !canConfirmNumber(q)) return;
     locked.add(q.id);
-    persist();
     countAnswered();
     syncConfirm(q);
     showNumberFeedback(q);
+    syncNext(q);
     advance(q);
   }
   function questionAt(index) {
@@ -162,23 +173,25 @@
       const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'choice'; radio.value = i; radio.checked = answers[q.id] === i;
       const text = document.createElement('span'); text.textContent = q.choices[i];
       radio.disabled = isLocked(q);
-      radio.addEventListener('change', () => { if (isLocked(q)) return; answers[q.id] = i; persist(); countAnswered(); showFeedback(q); advance(q); });
+      radio.addEventListener('change', () => {
+        if (isLocked(q)) return;
+        answers[q.id] = i;
+        countAnswered();
+        showFeedback(q);
+        syncNext(q);
+        advance(q);
+      });
       label.append(radio, text); $('choices').append(label);
     });
     if (q.choices && answered(q)) showFeedback(q);
     syncConfirm(q);
     $('previous').textContent = index === 0 ? 'חזרה לחומר הלימוד' : 'לשאלה הקודמת';
-    $('next').textContent = index === total - 1 ? 'לסיום המבחן' : 'לשאלה הבאה';
-    persist(); show('question-stage', 'question-title');
-  }
-  function review() {
-    const missing = ordered.filter(q => !isLocked(q)).length;
-    ExamResult.renderCompletion(missing);
-    show('review', 'review-title');
+    syncNext(q);
+    show('question-stage', 'question-title');
   }
   function results() {
-    const fractions = Object.fromEntries(questions.map(q => [q.id, isCorrect(q) ? 1 : 0]));
-    const score = QuizCore.scoreQuiz(questions, fractions);
+    const fractions = Object.fromEntries(ordered.map(q => [q.id, isCorrect(q) ? 1 : 0]));
+    const score = QuizCore.scoreQuiz(ordered, fractions);
     $('score').textContent = ExamResult.scoreText(grading, score.earned, []);
     $('done-banner').hidden = !sent;
     $('retry').hidden = !sent;
@@ -189,7 +202,7 @@
       $('score').textContent += ` זמן המבחן: ${mins === 1 ? 'דקה אחת' : mins + ' דקות'}.`;
     }
     $('topics').replaceChildren();
-    for (const [topic, group] of Object.entries(Object.groupBy(questions, q => q.topic))) {
+    for (const [topic, group] of Object.entries(Object.groupBy(ordered, q => q.topic))) {
       const item = document.createElement('li');
       item.textContent = `${topic}: ${group.filter(q => fractions[q.id]).length} מתוך ${group.length} תשובות נכונות`;
       $('topics').append(item);
@@ -201,32 +214,40 @@
     })), grading.scores);
     if (!$('results').classList.contains('active')) show('results', 'results-title');
   }
-  $('student-name').addEventListener('input', persist);
+  $('begin').disabled = false;
   $('begin').addEventListener('click', () => {
     if (!$('student-name').value.trim()) { $('name-error').textContent = 'יש לכתוב שם לפני שמתחילים.'; $('student-name').focus(); return; }
-    $('name-error').textContent = ''; if (!startedAt) startedAt = new Date().toISOString(); persist(); questionAt(current);
+    $('name-error').textContent = '';
+    if (!startedAt) {
+      startedAt = new Date().toISOString();
+      if (round) {
+        try { sessionStorage.setItem(previousRoundKey, JSON.stringify(order)); } catch (_) {}
+      }
+    }
+    questionAt(current);
   });
-  $('number-answer').addEventListener('input', () => { const q = ordered[current]; if (isLocked(q)) return; answers[q.id] = $('number-answer').value; persist(); syncConfirm(q); });
+  $('number-answer').addEventListener('input', () => { const q = ordered[current]; if (isLocked(q)) return; answers[q.id] = $('number-answer').value; syncConfirm(q); });
   $('number-answer').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); confirmAnswer(); } });
-  $('work').addEventListener('input', () => { const q = ordered[current]; if (isLocked(q)) return; work[q.id] = $('work').value; persist(); });
+  $('work').addEventListener('input', () => { const q = ordered[current]; if (isLocked(q)) return; work[q.id] = $('work').value; });
   $('confirm').addEventListener('click', confirmAnswer);
   $('previous').addEventListener('click', () => current === 0 ? show('start', 'page-title') : questionAt(current - 1));
   $('next').addEventListener('click', goNext);
-  $('back-to-questions').addEventListener('click', () => questionAt(current));
-  $('finish').addEventListener('click', () => {
-    if (ordered.some(q => !isLocked(q))) { $('review-error').textContent = 'יש להשלים את כל התשובות לפני הסיום. אפשר לחזור לשאלות ולהשלים את החסר.'; return; }
-    // Finishing sends at once and locks everything (docs/TESTING.md §6): there is no way back to edit.
+  function finish() {
+    if (!ordered.every(isLocked)) return;
     resultToken = ExamResult.newToken();
-    finished = true; if (!finishedAt) finishedAt = new Date().toISOString(); persist(); sendExam();
-  });
-  $('retry').addEventListener('click', () => { if (sending) return; try { sessionStorage.removeItem(storageKey); } catch (_) {} location.reload(); });
+    finished = true;
+    finishedAt = new Date().toISOString();
+    sendExam();
+  }
+  $('retry').addEventListener('click', () => { if (!sending) location.reload(); });
   $('send').addEventListener('click', () => sendExam());
   async function sendExam() {
     if (sending || sent) return;
     sending = true;
-    ExamResult.startSubmission();
+    $('send').hidden = true;
+    $('submission-status').textContent = 'שומרים את התשובות…';
     show('review', 'review-title');
-    const lastScore = QuizCore.scoreQuiz(questions, Object.fromEntries(questions.map(q => [q.id, isCorrect(q) ? 1 : 0])));
+    const lastScore = QuizCore.scoreQuiz(ordered, Object.fromEntries(ordered.map(q => [q.id, isCorrect(q) ? 1 : 0])));
     try {
       const response = await fetch(location.hostname === 'michaelmishaev.github.io' ? 'https://hitech.agnon.online/api/submit-exam' : '/api/submit-exam', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -238,16 +259,17 @@
       // Keep the saved attempt as a locked summary, including its private result receipt.
       sent = true;
       grading = data.grading && typeof data.grading === 'object' ? { ...data.grading, scores: data.grading.scores || {}, submissionRef: typeof data.submissionRef === 'string' ? data.submissionRef : '' } : { status: 'none', scores: {} };
-      try { sessionStorage.setItem('science-measurements-exam-result-v1', JSON.stringify({ exam: examId, startedAt, finishedAt, total, score: { earned: lastScore.earned, pending: lastScore.pending } })); } catch (_) {}
-      persist(); results(); watchResult();
+      try {
+        sessionStorage.setItem(`${keyPrefix}-result-v1`, JSON.stringify({ exam: examId, startedAt, finishedAt, total, score: { earned: lastScore.earned, pending: lastScore.pending } }));
+      } catch (_) {}
+      results(); watchResult();
     } catch (_) {
-      $('submission-status').textContent = 'לא התקבל אישור שליחה. הטיוטה נשמרה. בקשו מהמורה לבדוק אם ההודעה הגיעה לפני ניסיון נוסף.';
+      $('submission-status').textContent = 'לא התקבל אישור שליחה. השאירו את העמוד פתוח ונסו שוב.';
       $('send').hidden = false;
     } finally { sending = false; }
   }
   function watchResult() {
-    ExamResult.watch(grading, resultToken, result => { grading = result; persist(); results(); });
+    ExamResult.watch(grading, resultToken, result => { grading = result; results(); });
   }
-  if (finished && ordered.every(isLocked) && $('student-name').value.trim()) { if (sent) { results(); watchResult(); } else sendExam(); }
   });
 })();

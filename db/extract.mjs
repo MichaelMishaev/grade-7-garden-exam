@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import '../science-round.js';
+
+const { ScienceRound } = globalThis;
 
 const defaultRoot = new URL('../', import.meta.url);
 
@@ -22,10 +25,10 @@ const gardenParts = [
   'פסקה 3', 'פסקה 1', 'פסקה 2', 'פסקה 2', 'פסקה 1', 'פסקה 3', 'פסקה 2', 'פסקה 1', 'פסקה 1', 'הטקסט כולו', null,
   'הכותרת ושורת הפרטים', 'הטקסט כולו'
 ];
-const passageByExam = { 'hebrew-v1-garden': 'garden', 'hebrew-v2-library': 'library', 'english-v1-practice': 'english-reading', 'bible-v1-samuel': 'bible-samuel-study', 'science-v1-measurements': 'science-measurements-study' };
+const passageByExam = { 'hebrew-v1-garden': 'garden', 'hebrew-v2-library': 'library', 'english-v1-practice': 'english-reading', 'bible-v1-samuel': 'bible-samuel-study', 'science-v1-measurements': 'science-measurements-study', [ScienceRound.examId]: ScienceRound.referenceId };
 // Permanent test codes (docs/TESTING.md §1): the single source for exams.code in the database. The `exams` table in
 // server.mjs repeats them for the email; db/exam-codes.test.mjs fails if the two ever differ.
-export const examCodes = { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001', 'science-v1-measurements': 'SCI-001' };
+export const examCodes = { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001', 'science-v1-measurements': 'SCI-001', [ScienceRound.examId]: 'SCI-002' };
 
 export function extractContent(root = defaultRoot) {
   const read = (file) => readFileSync(new URL(file, root), 'utf8');
@@ -40,7 +43,8 @@ export function extractContent(root = defaultRoot) {
   const bibleJs = read('bible-exam.js');
   const bibleHtml = read('bible-exam.html');
   const scienceJs = read('science-measurements-exam.js');
-  const scienceHtml = read('science-measurements-exam.html');
+  const scienceHtml = read('science-measurements-legacy.html');
+  const scienceRoundHtml = read('science-measurements-round.html');
 
   const gardenPrompts = evaluate(between(gardenHtml, 'const questions = [', '];') + '];\nquestions;');
   const libraryQuestions = evaluate(between(libraryJs, 'const questions', 'const $') + '\nquestions;');
@@ -56,7 +60,8 @@ export function extractContent(root = defaultRoot) {
     { id: 'bible-samuel-study', title: 'שמואל א׳, פרקים א׳–ב׳', body_html: article(bibleHtml), source_file: 'bible-exam.html' },
     { id: 'garden', title: 'תלמידי כיתה ז׳ הקימו גינה בבית הספר', body_html: article(gardenHtml), source_file: 'garden-exam.html' },
     { id: 'english-reading', title: 'A guide I admire', body_html: article(englishHtml), source_file: 'english-exam.html' },
-    { id: 'science-measurements-study', title: 'סיכום הכנה במדעים', body_html: article(scienceHtml), source_file: 'science-measurements-exam.html' },
+    { id: 'science-measurements-study', title: 'סיכום הכנה במדעים', body_html: article(scienceHtml), source_file: 'science-measurements-legacy.html' },
+    { id: ScienceRound.referenceId, title: 'סיכום הכנה במדעים', body_html: article(scienceRoundHtml), source_file: 'science-measurements-round.html' },
     { id: 'library', title: 'הספרייה נפתחת גם בהפסקה', body_html: article(libraryHtml), source_file: 'library-exam.html' }
   ];
 
@@ -111,6 +116,7 @@ export function extractContent(root = defaultRoot) {
     ...englishQuestions.map(examQuestion('english-v1-practice')),
     ...bibleQuestions.map(examQuestion('bible-v1-samuel')),
     ...scienceQuestions.map(examQuestion('science-v1-measurements')),
+    ...ScienceRound.bank(scienceQuestions).map(examQuestion(ScienceRound.examId)),
     ...Object.entries(quizSource).flatMap(([quizId, quiz]) => quiz.questions.map((q, i) => ({
       id: `${quizId}-${pad(i + 1)}`, exam_id: null, quiz_id: quizId, position: i + 1, type: q.type || 'mcq',
       topic: q.topic ?? null, difficulty: null, prompt: q.text, choices: q.choices ?? null, correct: q.correct,

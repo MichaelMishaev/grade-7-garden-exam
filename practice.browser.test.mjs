@@ -110,7 +110,10 @@ test('physics numeric confirmation locks, auto-advances, and restores read-only 
 
 test('mixed physics round reviews written answers without verdicts and posts only graded history', { skip }, () => withPage(async ({ page, posts }) => {
   await page.goto(new URL('/practice.html?quiz=physics-pole&source=inline', page.url()).href);
-  for (const value of [null, '10', null, null, '7']) {
+  for (let position = 0; position < 5; position++) {
+    const numeric = await page.locator('#numeric-answer').isVisible();
+    const prompt = await text(page);
+    const value = numeric ? (prompt.startsWith('התלמידה התכוונה') ? '10' : '7') : null;
     if (value === null) {
       await page.locator('#text-answer').fill('הסבר לבדיקה מקומית');
       await page.locator('#text-answer').press('Enter');
@@ -128,6 +131,16 @@ test('mixed physics round reviews written answers without verdicts and posts onl
   assert.equal(await page.locator('#review-list .wrong').count(), 0);
   assert.equal(posts.length, 1);
   assert.equal(posts[0].answers.length, 2);
-  assert.deepEqual(posts[0].answers.map(a => a.answer), ['10', '7']);
+  assert.deepEqual(posts[0].answers.map(a => a.answer).sort(), ['10', '7']);
   assert.equal(globalThis.PracticeHistory.validatePracticeResult(posts[0]).ok, true);
+}));
+
+test('refreshing practice clears answer feedback and starts at question one', { skip }, () => withPage(async ({ page, posts }) => {
+  await page.locator('#choices button').first().click();
+  assert.ok(await page.locator('#feedback').isVisible());
+  await page.reload();
+  assert.match(await page.locator('#progress-count').textContent(), /שאלה 1 מתוך/);
+  assert.equal(await page.locator('#feedback').isVisible(), false);
+  assert.ok(await page.locator('#choices button:not(:disabled)').count());
+  assert.equal(posts.length, 0);
 }));

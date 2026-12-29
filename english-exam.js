@@ -427,8 +427,7 @@
   const checkboxCorrect = (selected, correct) => Array.isArray(selected) && Array.isArray(correct) && new Set(selected).size === selected.length && selected.length === correct.length && correct.every(i => selected.includes(i));
   const checkboxTexts = (q, list) => list.map(i => q.choices[i]).join(' · ');
   const validPick = (q, value) => Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(i => Number.isInteger(i) && i >= 0 && i < q.choices.length);
-  let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)) || {}; } catch (_) {}
+  const saved = QuizCore.freshExamEntry(storageKey);
   const validOrder = Array.isArray(saved.order) && saved.order.length === questions.length && new Set(saved.order).size === questions.length && saved.order.every(id => questions.some(q => q.id === id));
   // docs/TESTING.md §4: questions and choices are always shuffled, per student.
   const order = validOrder ? saved.order : QuizCore.shuffled(questions).map(q => q.id);
@@ -452,7 +451,7 @@
   let resultToken = finished ? saved.resultToken : undefined;
   let grading = validOrder && saved.grading && typeof saved.grading === 'object' ? saved.grading : { status: 'none', scores: {} };
   let advanceTimer = 0;
-  if (!$('student-name').value) $('student-name').value = typeof saved.name === 'string' ? saved.name.slice(0, 100) : '';
+  $('student-name').value = '';
   $('article-copy').innerHTML = $('article').innerHTML;
   const countAnswered = () => { $('answered').textContent = `${ordered.filter(answered).length} תשובות מולאו`; };
   // The teacher's explanations carry her own markup (<bdi>, <br>, <strong>): show them as HTML, like the summary does.

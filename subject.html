@@ -63,7 +63,7 @@
     </main>
     <footer>בהצלחה בלמידה!</footer>
   </div>
-  <script src="quiz-core.js?v=3"></script>
+  <script src="quiz-core.js?v=4"></script>
   <script src="content-api.js?v=3"></script>
   <script src="share-test.js?v=4"></script>
   <script>
@@ -369,11 +369,26 @@
         title: 'מדעים',
         description: 'מבחן תרגול לכיתה ז׳ על מסה, נפח, מצבי צבירה והמרת יחידות.',
         variants: [{
-          id: 'science-v1-measurements', title: 'מסה, נפח ומצבי צבירה',
-          detail: 'שאלות בחירה, נכון או לא נכון וחישובים קצרים', count: '15 שאלות', href: 'science-measurements-exam.html',
+          id: 'science-v1-measurements', archived: true, title: 'מסה, נפח ומצבי צבירה',
+          detail: 'שאלות בחירה, נכון או לא נכון וחישובים קצרים', count: '15 שאלות', href: 'science-measurements-legacy.html',
           references: [{
             id: 'science-measurements-study', kind: 'passage', title: 'סיכום הכנה במדעים',
-            url: 'science-measurements-exam.html#article', attribution: 'לפי נושאי הלימוד שעל הלוח',
+            url: 'science-measurements-legacy.html#article', attribution: 'לפי נושאי הלימוד שעל הלוח',
+            parts: [
+              { part: 'מסה', title: 'מסה ויחידות מסה' },
+              { part: 'נפח', title: 'נפח ויחידות נפח' },
+              { part: 'מצבי צבירה', title: 'מוצק, נוזל וגז' },
+              { part: 'המרת יחידות מידה', title: 'קילוגרמים וגרמים, ליטרים ומיליליטרים' },
+              { part: 'מדידת מסה', title: 'מדידת מסה של מוצק, נוזל וגז' },
+              { part: 'מדידת נפח', title: 'מדידת נפח של מוצק, נוזל וגז' }
+            ]
+          }]
+        }, {
+          id: 'science-v2-measurements', title: 'מסה, נפח ומצבי צבירה',
+          detail: 'סבב אקראי של 20 שאלות על מסה, נפח ומצבי צבירה', count: '20 שאלות', href: 'science-measurements-round.html',
+          references: [{
+            id: 'science-measurements-bank-study', kind: 'passage', title: 'סיכום הכנה במדעים',
+            url: 'science-measurements-round.html#article', attribution: 'לפי נושאי הלימוד שעל הלוח',
             parts: [
               { part: 'מסה', title: 'מסה ויחידות מסה' },
               { part: 'נפח', title: 'נפח ויחידות נפח' },
@@ -410,6 +425,8 @@
       document.querySelector('#practice-section .quiz-list').innerHTML = subject.quizzes.map(([id, title, detail, number]) => `<a class="quiz-row" href="practice.html?quiz=${id}"><span class="arrow" aria-hidden="true">←</span><span class="lesson-number" aria-hidden="true">${number}</span><span class="quiz-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)} · ${quizCounts[id]} שאלות</small><span class="practice-action">מתחילים לענות <span aria-hidden="true">←</span></span></span><span class="quiz-icon" aria-hidden="true">?</span></a>`).join('');
     }
     const list = document.getElementById('variant-list');
+    const archived = new Set(subjects[subjectKey].variants.filter(variant => variant.archived).map(variant => variant.id));
+    const activeVariants = subject.variants.filter(variant => !archived.has(variant.id));
     if (isMath) {
       list.parentElement.hidden = true;
       const studyLink = document.createElement('a');
@@ -417,13 +434,13 @@
       studyLink.href = subjects.math.references[0].url;
       studyLink.textContent = 'לנושאי המבחן ולדוגמאות פתורות';
       document.querySelector('.subject-intro .practice-shortcut').replaceWith(studyLink);
-    } else if (subject.variants.length === 0) {
+    } else if (activeVariants.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'empty-state';
       empty.textContent = isPhysics ? 'גרסאות מבחן עדיין לא נוספו. אפשר לתרגל לפי נושא בהמשך העמוד.' : 'אין עדיין גרסאות זמינות למבחן הזה. חזרו לכאן כשהחומר יתווסף.';
       list.append(empty);
     } else {
-      subject.variants.forEach((variant, index) => {
+      activeVariants.forEach((variant, index) => {
         const group = document.createElement('details');
         group.className = 'variant-group';
         group.open = index === 0;

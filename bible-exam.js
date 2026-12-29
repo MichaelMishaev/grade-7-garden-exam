@@ -64,8 +64,7 @@
   const checkboxCorrect = (selected, correct) => Array.isArray(selected) && Array.isArray(correct) && new Set(selected).size === selected.length && selected.length === correct.length && correct.every(i => selected.includes(i));
   const checkboxTexts = (q, list) => list.map(i => q.choices[i]).join(' · ');
   const validPick = (q, value) => Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(i => Number.isInteger(i) && i >= 0 && i < q.choices.length);
-  let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)) || {}; } catch (_) {}
+  const saved = QuizCore.freshExamEntry(storageKey);
   const validOrder = Array.isArray(saved.order) && saved.order.length === 20 && new Set(saved.order).size === 20 && saved.order.every(id => bank.some(q => q.id === id));
   // docs/TESTING.md §4: questions and choices are always shuffled, per student.
   function drawRound() {
@@ -101,7 +100,7 @@
   let resultToken = finished ? saved.resultToken : undefined;
   let grading = validOrder && saved.grading && typeof saved.grading === 'object' ? saved.grading : { status: 'none', scores: {} };
   let advanceTimer = 0;
-  if (!$('student-name').value) $('student-name').value = typeof saved.name === 'string' ? saved.name.slice(0, 100) : '';
+  $('student-name').value = '';
   $('article-copy').innerHTML = $('article').innerHTML;
   const verseSummary = $('article-copy').querySelector('[data-verse-summary]');
   verseSummary.replaceWith(...[...verseSummary.children].slice(1));

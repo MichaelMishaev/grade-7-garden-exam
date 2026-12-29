@@ -10,7 +10,8 @@ import './quiz-core.js';
 // Same prefix db/submissions.mjs strips: the library page puts its version and title before every prompt.
 const libraryPrefix = 'גרסה 2 · הספרייה בהפסקה · ';
 // Source names as the exam pages print them (library-exam.js, physics-exam.js).
-const refNames = { 'science-measurements-study': 'סיכום הכנה במדעים', 'bible-samuel-study': 'שמואל א׳', 'library-passage': 'הקטע', 'physics-pdf': 'סיכום המורה', 'physics-site': 'אתר התרגול' };
+const { ScienceRound } = globalThis;
+const refNames = { [ScienceRound.referenceId]: 'סיכום הכנה במדעים', 'science-measurements-study': 'סיכום הכנה במדעים', 'bible-samuel-study': 'שמואל א׳', 'library-passage': 'הקטע', 'physics-pdf': 'סיכום המורה', 'physics-site': 'אתר התרגול' };
 
 let rows;
 const indexes = new Map();
@@ -60,11 +61,15 @@ export function judgeAnswers(examId, answers) {
     }
     return { matched: true, questionId: q.id, correct: verdict, ...(q.choices ? { options: q.choices } : {}), correctAnswer: keyText(q), reference: referenceText(q), flags };
   });
-  const scoredQuestions = examId === 'bible-v1-samuel' ? questions.filter(q => used.has(q.id)) : questions;
+  const scienceRound = examId === ScienceRound.examId;
+  const bibleRound = examId === 'bible-v1-samuel';
+  const scoredQuestions = scienceRound || bibleRound ? questions.filter(q => used.has(q.id)) : questions;
   const { earned, pending } = globalThis.QuizCore.scoreQuiz(scoredQuestions.map(({ id, type, difficulty }) => ({ id, type, difficulty })), results);
-  // AI rubric maxima for this exam assume the original 8/8/4 difficulty mix.
-  if (examId === 'bible-v1-samuel' && answers.length === 20 && unmatched === 0 &&
-      ['easy', 'medium', 'hard'].some((level, i) => scoredQuestions.filter(q => q.difficulty === level).length !== [8, 8, 4][i])) {
+  // The Bible AI rubric maxima assume the original 8/8/4 difficulty mix.
+  const invalidBibleRound = bibleRound && answers.length === 20 &&
+    ['easy', 'medium', 'hard'].some((level, i) => scoredQuestions.filter(q => q.difficulty === level).length !== [8, 8, 4][i]);
+  const invalidScienceRound = scienceRound && !ScienceRound.isValid(questions, [...used]);
+  if (judged.length && unmatched === 0 && (invalidBibleRound || invalidScienceRound)) {
     judged[0] = { ...judged[0], matched: false, flags: ['⚠ הרכב השאלות אינו תקין'] };
     unmatched++;
   }

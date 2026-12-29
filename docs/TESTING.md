@@ -30,7 +30,8 @@ All five are allowed in every test:
 
 ## 4. Order and shuffle
 
-- **Always shuffle** the order of the questions and the order of the choices, for every test, per student.
+- **Always shuffle** the questions and choices when a student starts a round. Refreshing or returning to a test starts a blank round. Moving between questions in the current round keeps its order and answers.
+- The science round draws 20 of 35 questions, with five common questions and 15 drawn from the rotating pool. Everyone gets 8 easy, 8 medium and 4 hard questions. A new round in the same tab uses a different set of 15 rotating questions from the preceding started round.
 - Exams reproduced from a teacher's original (e.g. physics) keep the **wording** of every task, option, answer, explanation and figure verbatim. Only the order is random.
 
 ## 5. Content every question must carry
@@ -42,12 +43,12 @@ All five are allowed in every test:
 
 ## 6. Flow of an exam
 
-start (study material, required name, privacy line) → questions (visible timer, progress, collapsible study material, flag "סימון לבדיקה חוזרת") → completion check (finishing is blocked until **every** question is answered, open text included; a flag does not block) → **finish** → saving screen → read-only summary once the server accepts the submission.
+start (study material, required name, privacy line) → questions (visible timer, progress, collapsible study material, flag "סימון לבדיקה חוזרת") → completion check (finishing is blocked until **every** question is answered, open text included; a flag does not block) → **finish** → saving screen → read-only summary once the server accepts the submission. In the science exam, Next requires a confirmed answer and the final answer leads straight to saving after its five-second feedback. Next can advance or finish immediately.
 
-- **Timer:** counts up, visible, starts when the student presses start, survives a reload (the start time is in the draft). The email shows start time, finish time and **duration measured by the server**, not the browser clock. No time limit.
-- **Finish** saves the submission, locks the answers, and shows a **read-only summary** with explanations and the final score out of 100 and a short AI conclusion in Hebrew once grading is complete. If grading takes longer, the summary shows that the answers were saved and checks for the result automatically, including after a reload in the same tab. The teacher receives the same score by email. There is no separate send button and no way back to edit.
+- **Timer:** counts up, visible, starts fresh when the student presses start. The email shows start time, finish time and **duration measured by the server**, not the browser clock. No time limit.
+- **Finish** saves the submission, locks the answers, and shows a **read-only summary** with explanations and the final score out of 100 and a short AI conclusion in Hebrew once grading is complete. If grading takes longer, the summary shows that the answers were saved and checks for the result automatically while the summary is open. The teacher receives the same score by email. There is no separate send button and no way back to edit.
 - Every exam uses the shared `ExamResult.renderQuestions` accordion. Each question expands in place with the full prompt, the submitted answer and the correct answer when points were lost. Use the answer key for automatically graded items and the AI correction for written items. The summary has no Submit button and opening a card never leaves the summary.
-- If saving fails, keep the draft and let the student retry. Once saved, a temporary grading or mail failure stays queued on the server.
+- If saving fails, keep the current attempt on screen and let the student retry. Once saved, a temporary grading or mail failure stays queued on the server.
 - **Unlimited attempts.** Every finished attempt is emailed.
 
 ## 7. Practice
@@ -90,7 +91,7 @@ Works at 390×844 with no horizontal scroll · Hebrew RTL (`lang="he" dir="rtl"`
 ## 11. Ship gate (all required)
 
 1. All automated tests pass (`node --test *.test.mjs db/*.test.mjs`, plus DB and e2e with their env vars).
-2. Browser check at 390×844 with **Resend and OpenAI mocked**: name required, right/wrong, auto-advance, lock and read-only going back, reload restores the draft and timer, review blocks, send failure keeps the draft, success shows the summary, the mock received the right subject and one email.
+2. Browser check at 390×844 with **Resend and OpenAI mocked**: name required, right/wrong, auto-advance, lock and read-only going back, reload starts a blank shuffled attempt, incomplete submission is blocked, send failure allows retry in the current attempt, success shows the summary, the mock received the right subject and one email.
 3. A human spot-check of 5 random questions against the study material.
 4. One test submission through the real pipeline, with the user's OK.
 5. No exam change on the day before the exam date without the user's explicit OK.
@@ -107,12 +108,11 @@ A deploy can land while students are mid-exam in a tab that still runs the previ
 
 **Compatible**
 - A tab that keeps the old page JS posts the old payload (garden and library without `exam`, physics with `exam` but no `attempt` / `questionId` / answer details). The server accepts it; the email has every question/answer pair. Garden and library emails stay byte-identical; old physics gets the `PHY-001` code and attempt 1.
-- A reload or a new tab with an old `sessionStorage` draft (`garden-exam-draft-v1`, `library-exam-draft-v1`, `physics-exam-draft-v1`) restores the name, every answer on its own question, the flags and the position. A draft with answers but no `order` (garden, physics) keeps the original order and the choices as written; a fresh start is shuffled. The library draft already carried its order.
-- An old draft with `finished: true` that was never sent counts as not sent: the results show and the answers are sent once. Missing new fields (`locked`, `sent`, `grading`, `order`, `choiceOrders`) fall back safely; old typed answers stay editable until the student presses "אישור".
+- A new page entry, including a refresh or Back that restores an old page, starts a new round. The current exam clears the old in-tab snapshot on entry. It does not restore or submit prior answers. The server still processes submissions it already accepted.
 
 **Not compatible / watch for**
 - A page whose script link has no version bump keeps the old file for up to 5 minutes (server cache) or longer (browser cache). Bump the `?v=` of every changed script and stylesheet, and when `quiz-core.js` changes bump it on every page that loads it, or the new page JS runs against the old helper.
-- Never rename question ids or reorder/replace the questions of a live exam: the draft is keyed by id (library, physics) or index (garden), and an order that no longer matches the exam drops the whole draft.
+- Keep question IDs and keys stable for deployed exams so tabs that still have the previous page open can submit their active attempt.
 
 ## Security (server)
 
@@ -141,7 +141,7 @@ Status after the first implementation pass. **Done** = built and covered by test
 8. **AI grading and final email:** production uses private rubric content from `OPEN_RUBRICS_JSON` or `OPEN_RUBRICS_FILE`. Migration 007 enables the durable queue described in §9. The legacy retry route remains available for previously emailed attempts.
 9. **Email: done.** Test code, attempt number, options, correct answer, reference, AI score or the "AI check failed" line, server-measured duration. The garden exam has no options or key (open only). Payloads without `exam` stay byte-identical to the old snapshots, so an already-open old page keeps working.
 10. **Test codes: done.** `HEB-001`, `HEB-002`, `PHY-001` in the server table, the email and `exams.code` (seeded from `examCodes` in `db/extract.mjs`; `db/exam-codes.test.mjs` fails if the two lists differ, `db:verify` checks the database). Each submission row stores `exam_code` and `attempt` (NULL for payloads without `exam`). `PRA-001`…`PRA-007` for practice. *Open:* only once the production database is migrated (item 7).
-11. **Timer: done.** Visible, counts up from the stored start time (survives reload). The duration in the email is measured by the server (finish = server clock at receipt). The start time still comes from the browser, so it can be backdated, not shortened.
+11. **Timer: done.** Visible, counts up from the start of the current attempt. The duration in the email is measured by the server (finish = server clock at receipt). The start time still comes from the browser, so it can be backdated, not shortened.
 12. **Unlimited attempts: done.** The attempt number is part of the idempotency key. It is counted per browser and name in `localStorage` (`prepx-attempts-v1`), so it is not authoritative: another device or cleared storage starts at 1.
 14. **Server hardening: done, see "Security (server)".** Closes the "stored `correct` flags are the browser's claim" gap for the email and practice rows (verdicts are recomputed from the keys). *Open:* `db/rehearsal.test.mjs` still uses a 27-character teacher token and the `name=` query filter, and `physics-exam.js` / `library-exam.js` send `"<n> null"` as `correctAnswer` for a numeric task without a unit (the email now shows the server's key text, so it is harmless).
 13. **Docs: open.** `CLAUDE.md`, `README.md` and the `prepx-new-exam` skill repeat old rules (never shuffled, separate send button, "optional database", frozen legacy payloads). They should point here instead. `AGENTS.md` already says this document wins.

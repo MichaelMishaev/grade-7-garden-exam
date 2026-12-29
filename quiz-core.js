@@ -72,8 +72,16 @@
     return streak > 0 && streak % 3 === 0;
   }
 
+  function freshExamEntry(storageKey) {
+    try { if (storageKey) root.sessionStorage.removeItem(storageKey); } catch (_) { /* Storage can be blocked. */ }
+    root.addEventListener('pageshow', event => {
+      if (event.persisted) root.location.reload();
+    });
+    return {};
+  }
+
   root.QuizCore = {
-    WEIGHT, scoreQuiz, starsFor, feedbackTier, shuffled, shuffleChoices,
+    WEIGHT, scoreQuiz, freshExamEntry, starsFor, feedbackTier, shuffled, shuffleChoices,
     missedQuestions, scheduleReask, streakCelebrates
   };
 })(globalThis);

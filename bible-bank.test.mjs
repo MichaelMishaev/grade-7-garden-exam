@@ -26,7 +26,7 @@ test('server scores the drawn 20 only and rejects an unbalanced set', () => {
   assert.ok(judgeAnswers('bible-v1-samuel', wrongMix.map(answer)).answers.some(a => !a.matched));
 });
 
-test('new rounds draw 20 varied questions and preserve each draft on reload', { skip: !chromium && 'global Playwright not available' }, async () => {
+test('new rounds draw 20 varied questions and clear previous attempts on reload', { skip: !chromium && 'global Playwright not available' }, async () => {
   const server = createApp({ env: {}, db: null });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch();
@@ -36,8 +36,6 @@ test('new rounds draw 20 varied questions and preserve each draft on reload', { 
     const rounds = [];
     for (let i = 0; i < 12; i++) {
       await page.goto(url);
-      await page.evaluate(() => sessionStorage.removeItem('bible-exam-draft-v1'));
-      await page.reload();
       await page.locator('#student-name').fill('QA');
       await page.locator('#begin').click();
       const order = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bible-exam-draft-v1')).order);
@@ -46,7 +44,8 @@ test('new rounds draw 20 varied questions and preserve each draft on reload', { 
       assert.deepEqual(['easy','medium','hard'].map(d => selected.filter(q => q.difficulty === d).length), [8,8,4]);
       assert.ok(selected.some(q => q.type === 'open') && selected.some(q => q.type === 'checkbox'));
       await page.reload();
-      assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bible-exam-draft-v1')).order), order);
+      assert.equal(await page.locator('#student-name').inputValue(), '');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('bible-exam-draft-v1')), null);
       rounds.push(order.slice().sort().join(','));
     }
     assert.ok(new Set(rounds).size > 1);

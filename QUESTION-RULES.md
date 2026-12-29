@@ -18,7 +18,7 @@ Rules for every exam and practice quiz on PrepX. Status: partly implemented. Sco
 2. Tap targets of at least 44px. Mobile first, RTL.
 3. Back/forward navigation and a "mark for review" flag.
 4. A review screen before submit lists unanswered and flagged questions.
-5. Autosave drafts to `sessionStorage` (same pattern as `garden-exam-draft-v1`).
+5. Keep answers and question order during the active attempt. A fresh entry or refresh starts a new round.
 6. No timer by default. A timer is allowed only in an optional challenge mode.
 7. No negative marking.
 8. Never rely on color alone for right/wrong: add an icon and text.

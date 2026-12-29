@@ -17,6 +17,7 @@ import './quiz-core.js';
 import './practice-history.js';
 
 const root = process.cwd();
+const { ScienceRound } = globalThis;
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -55,6 +56,10 @@ export const exams = Object.assign(Object.create(null), {
   'science-v1-measurements': {
     code: 'SCI-001', count: 15, idempotencyPrefix: 'science-measurements-exam', subject: 'תשובות למבחן תרגול במדעים - כיתה ז׳',
     title: 'תשובות למבחן תרגול במדעים', subtitle: 'מסה, נפח ומצבי צבירה · כיתה ז׳'
+  },
+  [ScienceRound.examId]: {
+    code: 'SCI-002', count: ScienceRound.count, idempotencyPrefix: 'science-measurements-round', subject: 'תשובות למבחן תרגול במדעים - כיתה ז׳',
+    title: 'תשובות למבחן תרגול במדעים', subtitle: 'מסה, נפח ומצבי צבירה · סבב של 20 שאלות'
   },
   'english-v1-practice': {
     code: 'ENG-001', count: 20, idempotencyPrefix: 'english-exam', subject: 'תשובות למבחן תרגול באנגלית - כיתה ז׳',
@@ -293,12 +298,16 @@ export function createApp({ env = process.env, sendFetch = fetch, aiFetch = fetc
     const claimedScore = points(payload.score?.earned) && points(payload.score?.pending) && payload.score.earned + payload.score.pending <= 100
       ? { earned: payload.score.earned, pending: payload.score.pending } : undefined;
     if (!finalExamMail && (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL)) return json(503, { error: 'Email service unavailable' });
-    // Only a valid request uses up a slot; one the email provider could not take gives it back below.
-    const slot = takeSlot(submitLimit, request, response, json);
-    if (!slot) return;
     const name = payload.name.trim();
     const answers = payload.answers.map(item => ({ question: item.question.trim(), answer: item.answer.trim(), correct: typeof item.correct === 'boolean' ? item.correct : undefined,
       ...(examId === undefined ? {} : { options: item.options?.map(option => option.trim()), correctAnswer: item.correctAnswer?.trim(), reference: item.reference?.trim() }) }));
+    const roundTruth = examId === ScienceRound.examId ? judge(examId, answers) : null;
+    if (roundTruth && (!roundTruth.score || roundTruth.answers.some(answer => !answer.matched))) {
+      return json(400, { error: 'Submission questions do not match an exam round' });
+    }
+    // Only a valid request uses up a slot; one the email provider could not take gives it back below.
+    const slot = takeSlot(submitLimit, request, response, json);
+    if (!slot) return;
     // Each new browser attempt gets a different receipt, and a retry reuses it. Older clients keep the
     // payload-based key (including the attempt number for clients that send it) byte for byte.
     const key = finalExamMail && resultToken ? resultKey(resultToken) : createHash('sha256').update(JSON.stringify(examId === undefined ? { name, answers: answers.map(({ question, answer, correct }) => ({ question, answer, correct })) } : { exam: examId, name, answers, ...(attempt === undefined ? {} : { attempt }) })).digest('hex');
@@ -314,7 +323,7 @@ export function createApp({ env = process.env, sendFetch = fetch, aiFetch = fetc
           identifiedExam = ['hebrew-v1-garden', 'hebrew-v2-library'].find(id =>
             judge(id, answers).answers.every(answer => answer.matched));
         }
-        const verified = identifiedExam && judge(identifiedExam, answers);
+        const verified = roundTruth ?? (identifiedExam && judge(identifiedExam, answers));
         if (!verified?.score || verified.answers.some(answer => !answer.matched)) {
           slot.release();
           return json(400, { error: 'Submission questions do not match an exam' });
@@ -360,7 +369,7 @@ export function createApp({ env = process.env, sendFetch = fetch, aiFetch = fetc
     // Server-side truth (exam-truth.mjs): verdicts, score and the key details come from the question keys, not the browser.
     let truth = null;
     if (examId !== undefined) {
-      try { truth = judge(examId, answers); } catch { console.error('exam keys unavailable'); }
+      try { truth = roundTruth ?? judge(examId, answers); } catch { console.error('exam keys unavailable'); }
     }
     // With the keys, an open answer is graded under the id of the question the SERVER matched, so a forged questionId
     // cannot pair an answer with an easier rubric; answers that match no question are not graded.

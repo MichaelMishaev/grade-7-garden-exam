@@ -9,7 +9,7 @@ try { ({ chromium } = await import('/opt/homebrew/lib/node_modules/playwright/in
 const source = readFileSync(new URL('./english-exam.js', import.meta.url), 'utf8');
 const questions = JSON.parse(JSON.stringify(runInNewContext(source.slice(source.indexOf('const questions'), source.indexOf('const $')) + '\nquestions;')));
 
-test('English mobile: local entry, required name, locks, reload, review, failed send, retry and read-only completion', { skip: !chromium && 'global Playwright not available' }, async () => {
+test('English mobile: local entry, required name, locks, fresh entry after reload, review, failed send, retry and read-only completion', { skip: !chromium && 'global Playwright not available' }, async () => {
   let tries = 0; const emails = [];
   const env = { OPENAI_API_KEY: 'mock-ai', RESEND_RPS: '1000', RESEND_API_KEY: 'mock', RESEND_FROM_EMAIL: 'qa@example.invalid' };
   const aiRequests = [];
@@ -41,7 +41,23 @@ test('English mobile: local entry, required name, locks, reload, review, failed 
     await page.locator('#begin').click();
     await page.locator('#question-stage.active').waitFor();
     const draft = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('english-exam-draft-v1')));
+    const oldRound = await draft();
+    const first = questions.find(q => q.id === oldRound.order[0]);
+    if (first.type === 'open') {
+      await page.locator('#answer').fill('Synthetic discarded answer');
+      await page.locator('#confirm').click();
+    } else {
+      await page.locator(`#choices input[value="${first.correct}"]`).check();
+    }
+    assert.match(await page.locator('#answered').textContent(), /1 תשובות/);
+    await page.reload();
+    assert.equal(await page.locator('#student-name').inputValue(), '');
+    await page.locator('#student-name').fill('QA English');
+    await page.locator('#begin').click();
+    assert.equal(await page.locator('#counter').textContent(), 'שאלה 1 מתוך 20');
+    assert.equal(await page.locator('#answered').textContent(), '0 תשובות מולאו');
     const initial = await draft();
+    assert.notDeepEqual(initial.order, oldRound.order);
     for (let i = 0; i < 20; i++) {
       const q = questions.find(q => q.id === initial.order[i]);
       if (q.type === 'open') {
@@ -59,8 +75,8 @@ test('English mobile: local entry, required name, locks, reload, review, failed 
         await page.locator('#previous').click();
         if (q.type === 'open') assert.equal(await page.locator('#answer').isDisabled(), true);
         else assert.equal(await page.locator('#choices input').first().isDisabled(), true);
-        await page.reload(); await page.locator('#begin').click();
         assert.equal((await draft()).startedAt, initial.startedAt);
+        assert.deepEqual((await draft()).order, initial.order);
         await page.locator('#review-button').click(); await page.locator('#finish').click();
         assert.match(await page.locator('#review-error').innerText(), /יש להשלים/);
         await page.locator('#back-to-questions').click(); await page.locator('#next').click();
@@ -82,7 +98,10 @@ test('English mobile: local entry, required name, locks, reload, review, failed 
     assert.deepEqual(aiRequests[0].questions.map(q => q.questionId).sort(), ['english-05', 'english-19', 'english-20']);
     assert.match(await page.locator('#score').innerText(), /מתוך 100/);
     assert.match(await page.locator('#ai-conclusion').innerText(), /הוסיפו דוגמה מהטקסט/);
-    await page.reload(); await page.locator('#done-banner:visible').waitFor();
+    await page.reload();
+    await page.locator('#start.active').waitFor();
+    assert.equal(await page.locator('#student-name').inputValue(), '');
+    assert.equal(await page.locator('#done-banner').isVisible(), false);
     assert.equal(tries, 2, 'reload never resends');
     assert.equal(await page.locator('#question-stage').isVisible(), false);
     assert.deepEqual(errors, []);
@@ -91,21 +110,13 @@ test('English mobile: local entry, required name, locks, reload, review, failed 
   }
 });
 
-test('English mobile: a queued result appears automatically after reload, with no resubmission', { skip: !chromium }, async () => {
+test('English mobile: a queued result appears automatically during the round, and reload starts blank', { skip: !chromium }, async () => {
   const server = createApp({ env: {}, db: null });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    const order = questions.map(q => q.id);
-    const answers = Object.fromEntries(questions.map(q => [q.id, q.type === 'open' ? 'Synthetic answer' : q.correct]));
-    await page.addInitScript(({ order, answers }) => {
-      if (sessionStorage.getItem('english-exam-draft-v1')) return;
-      sessionStorage.setItem('english-exam-draft-v1', JSON.stringify({
-        name: 'Synthetic QA', order, answers, locked: order, finished: false, sent: false
-      }));
-    }, { order, answers });
     let posts = 0, lookups = 0, token;
     await page.route('**/api/submit-exam', async route => {
       posts++;
@@ -121,16 +132,25 @@ test('English mobile: a queued result appears automatically after reload, with n
     });
     await page.clock.install();
     await page.goto(base + '/english-exam.html?source=inline');
+    await page.locator('#student-name').fill('Synthetic QA');
     await page.locator('#begin').click();
-    await page.locator('#review-button').click();
+    const order = await page.evaluate(() => JSON.parse(sessionStorage.getItem('english-exam-draft-v1')).order);
+    for (const id of order) {
+      const question = questions.find(q => q.id === id);
+      if (question.type === 'open') {
+        await page.locator('#answer').fill('Synthetic answer');
+        await page.locator('#confirm').click();
+      } else {
+        await page.locator(`#choices input[value="${question.correct}"]`).check();
+      }
+      await page.clock.fastForward(1501);
+    }
     await page.locator('#finish').click();
     await page.getByText('סיימתם! התשובות נשמרו.').waitFor();
     assert.match(await page.locator('#score').textContent(), /לאחר השלמת הבדיקה/);
     assert.equal(await page.locator('#regrade').isVisible(), false);
     assert.doesNotMatch(await page.locator('#score').textContent(), /מתוך 100/);
     assert.equal(await page.locator('#ai-conclusion').isVisible(), false);
-    await page.reload();
-    await page.getByText('סיימתם! התשובות נשמרו.').waitFor();
     const firstLookup = page.waitForEvent('requestfailed', request => request.url().endsWith('/api/exam-result'));
     await page.clock.fastForward(5001);
     await firstLookup;
@@ -142,8 +162,9 @@ test('English mobile: a queued result appears automatically after reload, with n
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator('#finish').isVisible(), false);
     await page.reload();
-    await page.getByText('ציון סופי: 0 מתוך 100.').waitFor();
-    await page.getByText('סיכום בדיקת הבינה המלאכותית: כדאי להוסיף דוגמה מתוך הטקסט.').waitFor();
+    await page.locator('#start.active').waitFor();
+    assert.equal(await page.locator('#student-name').inputValue(), '');
+    assert.equal(await page.locator('#results').isVisible(), false);
     await page.clock.fastForward(65000);
     assert.equal(posts, 1);
     assert.equal(lookups, 2);

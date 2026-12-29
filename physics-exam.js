@@ -83,8 +83,7 @@
   const checkboxCorrect = (selected, correct) => Array.isArray(selected) && Array.isArray(correct) && new Set(selected).size === selected.length && selected.length === correct.length && correct.every(i => selected.includes(i));
   const checkboxTexts = (q, list) => list.map(i => q.choices[i]).join(' · ');
   const validPick = (q, value) => Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(i => Number.isInteger(i) && i >= 0 && i < q.choices.length);
-  let saved = {};
-  try { saved = JSON.parse(sessionStorage.getItem(storageKey)) || {}; } catch (_) {}
+  const saved = QuizCore.freshExamEntry(storageKey);
   const known = obj => obj && typeof obj === 'object' && !Array.isArray(obj) ? Object.fromEntries(Object.entries(obj).filter(([id]) => ids.has(id))) : {};
   const validOrder = Array.isArray(saved.order) && saved.order.length === total && new Set(saved.order).size === total && saved.order.every(id => ids.has(id));
   // A draft written before the shuffle existed has no order: the student saw the teacher's order and the choices as written,
@@ -112,7 +111,7 @@
   let resultToken = finished ? saved.resultToken : undefined;
   let grading = saved.grading && typeof saved.grading === 'object' ? saved.grading : { status: 'none', scores: {} };
   let advanceTimer = 0;
-  if (!$('student-name').value) $('student-name').value = typeof saved.name === 'string' ? saved.name.slice(0, 100) : '';
+  $('student-name').value = '';
   sections.forEach((section, i) => {
     const p = document.createElement('p'); const title = document.createElement('strong');
     title.textContent = `פרק ${i + 1} · ${section.title}. `; p.append(title, section.intro); $('article').append(p);

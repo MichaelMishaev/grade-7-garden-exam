@@ -129,7 +129,7 @@ test('unknown exam values are rejected before anything is sent', () => withServe
     assert.deepEqual(await response.json(), { error: 'Unknown exam' });
   }
   assert.equal(calls.length, 0);
-  assert.deepEqual(Object.keys(exams), ['hebrew-v1-garden', 'hebrew-v2-library', 'physics-v1-assessment', 'bible-v1-samuel', 'science-v1-measurements', 'english-v1-practice']);
+  assert.deepEqual(Object.keys(exams), ['hebrew-v1-garden', 'hebrew-v2-library', 'physics-v1-assessment', 'bible-v1-samuel', 'science-v1-measurements', 'science-v2-measurements', 'english-v1-practice']);
 }));
 
 test('physics idempotency key is stable per payload, per student, and never equal to the garden key', () => withServer(async ({ submit, calls }) => {
@@ -185,7 +185,7 @@ test('physics email render: title, subtitle, marks, pending labels and escaping'
 // docs/TESTING.md §1, §6, §8: permanent test codes, attempt numbers, and the full email content.
 test('every table exam has a unique permanent code, shown in the subject, the text and the html with the attempt number', () => withServer(async ({ submit, calls }) => {
   assert.deepEqual(Object.fromEntries(Object.entries(exams).map(([id, e]) => [id, e.code])),
-    { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001', 'science-v1-measurements': 'SCI-001' });
+    { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001', 'science-v1-measurements': 'SCI-001', 'science-v2-measurements': 'SCI-002' });
   assert.equal(new Set(Object.values(exams).map((e) => e.code)).size, Object.keys(exams).length);
   const library = { ...legacyPayloads[1], exam: 'hebrew-v2-library', attempt: 3 };
   assert.equal((await submit(library)).status, 200);
@@ -307,4 +307,26 @@ test('Science: grades all 15 questions and uses the existing teacher email pipel
   assert.match(science.body.text, /^15\./m);
   assert.ok(science.body.text.includes('סיכום הכנה במדעים, מדידת נפח'));
   assert.equal(stored.at(-1).examId, exam);
+}));
+
+test('Science bank rejects repeated or missing common questions and scores only the assigned twenty', () => withServer(async ({ submit, calls, stored }) => {
+  const { ScienceRound } = globalThis;
+  const exam = ScienceRound.examId;
+  const bank = extractContent().questions.filter(q => q.exam_id === exam);
+  const ids = ScienceRound.select(bank);
+  const rows = ids.map(id => bank.find(q => q.id === id));
+  const answer = q => ({ question: q.prompt, answer: q.choices ? q.choices[q.correct] : String(q.correct.value) });
+  const common = rows.find(q => ScienceRound.commonIds.includes(q.id));
+  const eligible = bank.find(q => q.difficulty === common.difficulty && !ids.includes(q.id));
+  const payload = { exam, name: 'QA Science Bank', resultToken: '0123456789abcdef0123456789abcdef' };
+  assert.equal((await submit({ ...payload, answers: [...rows.slice(1), rows[1]].map(answer) })).status, 400);
+  assert.equal((await submit({ ...payload, answers: rows.map(q => answer(q === common ? eligible : q)) })).status, 400);
+  assert.equal((await submit({ ...payload, answers: rows.slice(1).map(answer) })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(stored.length, 0);
+  const response = await submit({ ...payload, answers: rows.map(answer) });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).grading.finalScore, 100);
+  assert.match(calls[0].body.subject, /SCI-002/);
+  assert.match(calls[0].body.text, /^20\./m);
 }));

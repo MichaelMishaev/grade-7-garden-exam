@@ -47,7 +47,7 @@ test('the 20 question texts are unchanged and thanks.html still understands the 
 let chromium;
 try { ({ chromium } = await import('/opt/homebrew/lib/node_modules/playwright/index.mjs')); } catch { /* no browser available */ }
 
-test('browser: shuffle, confirm, lock, finish sends once, failure keeps the draft, reload does not resend', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
+test('browser: shuffle, confirm, lock, finish sends once, failure keeps the current attempt, reload starts fresh', { skip: !chromium && 'Playwright is not installed', timeout: 90000 }, async () => {
   const calls = [];
   let failNext = false;
   const env = { APP_ORIGIN: 'http://127.0.0.1:0', OPENAI_API_KEY: 'mock-ai', RESEND_API_KEY: 'x', RESEND_FROM_EMAIL: 'PrepX <e@x>' };
@@ -117,15 +117,16 @@ test('browser: shuffle, confirm, lock, finish sends once, failure keeps the draf
     await page.waitForFunction(() => document.getElementById('score').textContent.includes('100 מתוך 100'));
     assert.equal(aiRequests.at(-1).questions.length, 20);
     assert.equal(calls.length, 5, 'AI retry does not resend email');
-    // reload: the locked summary is back, nothing is sent
-    await page.reload();
-    await page.waitForSelector('#results.active');
-    await page.waitForTimeout(500);
-    assert.equal(calls.length, 5, 'a reload does not resend');
     assert.equal(await page.isHidden('#done-banner'), false);
     assert.match(await page.textContent('#score'), /100 מתוך 100/);
     assert.match(await page.locator('#ai-conclusion').innerText(), /הוסיפו דוגמה מהטקסט/);
     assert.equal(await page.locator('#explanations details').count(), 20);
+    await page.reload();
+    await page.waitForSelector('#start.active');
+    assert.equal(await page.locator('#student-name').inputValue(), '');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('garden-exam-draft-v1')), null);
+    assert.equal(calls.length, 5, 'a reload does not resend');
+
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
