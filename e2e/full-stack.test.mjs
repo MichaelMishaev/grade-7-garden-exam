@@ -254,3 +254,44 @@ test('English submission travels through HTTP, mocked email, and Postgres with 2
   assert.ok(answers.every(a => a.question_id));
   assert.equal(answers.filter(a => a.auto_correct === true).length, 17);
 });
+
+test('Science catalog and queued exam submission use the seeded questions and send a final score once', { skip }, async () => {
+  const exam = 'science-v1-measurements';
+  const catalog = await getJson(`/api/exams/${exam}`);
+  assert.equal(catalog.questions.length, 15);
+  assert.match(catalog.passage_html, /מדידת נפח/);
+  assert.deepEqual(catalog.references.map(ref => ref.id), ['science-measurements-study']);
+
+  const env = {
+    DATABASE_URL: url, DB_WRITE_SUBMISSIONS: '1', NODE_ENV: 'production', APP_ORIGIN: 'http://localhost:3000',
+    RESEND_API_KEY: 'mock', RESEND_FROM_EMAIL: 'qa@example.invalid', OPENAI_API_KEY: 'mock'
+  };
+  const app = await listen(createApp({
+    env, db: createDb(env, { connector: async () => sql }), finalExamMail: true,
+    sendFetch: fakeSend,
+    aiFetch: async () => assert.fail('Science answers are automatically graded')
+  }));
+  try {
+    const name = 'Science E2E QA';
+    const payload = {
+      exam, name, attempt: 1, resultToken: '0123456789abcdef0123456789abcdef',
+      answers: catalog.questions.map(q => ({
+        question: q.prompt, answer: q.choices ? q.choices[q.correct] : String(q.correct.value)
+      }))
+    };
+    const before = resendCalls.length;
+    for (let request = 0; request < 2; request++) {
+      const response = await post(urlOf(app), payload);
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).grading, { status: 'ok', scores: {}, finalScore: 100, emailSent: true });
+    }
+    assert.equal(resendCalls.length, before + 1);
+    assert.match(JSON.parse(resendCalls.at(-1).init.body).subject, /SCI-001/);
+    const rows = await rowFor(name);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].exam_id, exam);
+    const answers = await sql`SELECT question_id, auto_correct FROM submission_answers WHERE submission_id = ${rows[0].id}`;
+    assert.equal(answers.length, 15);
+    assert.ok(answers.every(answer => answer.question_id && answer.auto_correct));
+  } finally { app.close(); app.closeAllConnections?.(); }
+});

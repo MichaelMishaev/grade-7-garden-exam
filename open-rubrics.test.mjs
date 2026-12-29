@@ -23,7 +23,7 @@ for (const examId of Object.keys(exams)) {
   const rubrics = openRubricsFor(examId);
 
   test(`${examId}: every open question has a rubric and every rubric id is a real open question`, () => {
-    assert.ok(open.length > 0);
+    assert.ok(questions.length > 0);
     assert.deepEqual(Object.keys(openQuestionStructure(examId)).sort(), open.map(q => q.id).sort());
     assert.deepEqual(Object.keys(rubrics).sort(), open.map(q => q.id).sort());
     for (const q of open) {

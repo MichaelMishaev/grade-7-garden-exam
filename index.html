@@ -31,9 +31,9 @@
   <link rel="stylesheet" href="pwa.css?v=2">
   <script src="pwa.js?v=2" defer></script>
   <link rel="stylesheet" href="exam-calendar.css?v=3">
-  <link rel="stylesheet" href="english-home.css?v=3">
+  <link rel="stylesheet" href="english-home.css?v=4">
   <link rel="stylesheet" href="exam-date-chip.css?v=1">
-  <script type="module" src="exam-calendar.js?v=3"></script>
+  <script type="module" src="exam-calendar.js?v=4"></script>
 </head>
 <body class="home-page">
   <div class="page">
@@ -71,21 +71,21 @@
             <caption class="visually-hidden">לוח מבחנים לכיתה ז׳2 — מחצית א׳, 2026–2027</caption>
             <thead><tr><th scope="col">מקצוע</th><th scope="col">יום</th><th scope="col">תאריך</th></tr></thead>
             <tbody id="calendar-upcoming-rows">
-              <tr><th scope="row">מדעים</th><td>רביעי</td><td><time datetime="2026-10-21" dir="ltr">21.10.26</time></td></tr>
+              <tr data-subject="science"><th scope="row">מדעים</th><td>רביעי</td><td><time datetime="2026-10-21" dir="ltr">21.10.26</time></td></tr>
               <tr><th scope="row">מדעי המחשב</th><td>שני</td><td><time datetime="2026-10-26" dir="ltr">26.10.26</time></td></tr>
-              <tr><th scope="row">עברית</th><td>חמישי</td><td><time datetime="2026-10-29" dir="ltr">29.10.26</time></td></tr>
-              <tr><th scope="row">פיזיקה</th><td>שני</td><td><time datetime="2026-11-02" dir="ltr">2.11.26</time></td></tr>
-              <tr><th scope="row">אנגלית</th><td>שני</td><td><time datetime="2026-11-09" dir="ltr">9.11.26</time></td></tr>
+              <tr data-subject="hebrew"><th scope="row">עברית</th><td>חמישי</td><td><time datetime="2026-10-29" dir="ltr">29.10.26</time></td></tr>
+              <tr data-subject="physics"><th scope="row">פיזיקה</th><td>שני</td><td><time datetime="2026-11-02" dir="ltr">2.11.26</time></td></tr>
+              <tr data-subject="english"><th scope="row">אנגלית</th><td>שני</td><td><time datetime="2026-11-09" dir="ltr">9.11.26</time></td></tr>
               <tr><th scope="row">מתמטיקה עמ״ט</th><td>שלישי</td><td><time datetime="2026-11-17" dir="ltr">17.11.26</time></td></tr>
-              <tr><th scope="row"><a href="subject.html?subject=bible">תנ״ך</a></th><td>חמישי</td><td><time datetime="2026-11-19" dir="ltr">19.11.26</time></td></tr>
-              <tr><th scope="row"><a href="subject.html?subject=math"><u>מתמטיקה</u></a></th><td>חמישי</td><td><time datetime="2026-11-26" dir="ltr">26.11.26</time></td></tr>
+              <tr data-subject="bible"><th scope="row"><a href="subject.html?subject=bible">תנ״ך</a></th><td>חמישי</td><td><time datetime="2026-11-19" dir="ltr">19.11.26</time></td></tr>
+              <tr data-subject="math"><th scope="row"><a href="subject.html?subject=math"><u>מתמטיקה</u></a></th><td>חמישי</td><td><time datetime="2026-11-26" dir="ltr">26.11.26</time></td></tr>
               <tr><th scope="row">תרבות ישראל</th><td>רביעי</td><td><time datetime="2026-12-02" dir="ltr">2.12.26</time></td></tr>
-              <tr><th scope="row">עברית</th><td>חמישי</td><td><time datetime="2026-12-17" dir="ltr">17.12.26</time></td></tr>
+              <tr data-subject="hebrew"><th scope="row">עברית</th><td>חמישי</td><td><time datetime="2026-12-17" dir="ltr">17.12.26</time></td></tr>
               <tr><th scope="row">מדעי המחשב</th><td>שני</td><td><time datetime="2026-12-21" dir="ltr">21.12.26</time></td></tr>
-              <tr><th scope="row">פיזיקה</th><td>שני</td><td><time datetime="2026-12-28" dir="ltr">28.12.26</time></td></tr>
-              <tr><th scope="row">מדעים</th><td>רביעי</td><td><time datetime="2026-12-30" dir="ltr">30.12.26</time></td></tr>
-              <tr><th scope="row">אנגלית</th><td>שני</td><td><time datetime="2027-01-04" dir="ltr">4.1.27</time></td></tr>
-              <tr><th scope="row">מתמטיקה</th><td>חמישי</td><td><time datetime="2027-01-07" dir="ltr">7.1.27</time></td></tr>
+              <tr data-subject="physics"><th scope="row">פיזיקה</th><td>שני</td><td><time datetime="2026-12-28" dir="ltr">28.12.26</time></td></tr>
+              <tr data-subject="science"><th scope="row">מדעים</th><td>רביעי</td><td><time datetime="2026-12-30" dir="ltr">30.12.26</time></td></tr>
+              <tr data-subject="english"><th scope="row">אנגלית</th><td>שני</td><td><time datetime="2027-01-04" dir="ltr">4.1.27</time></td></tr>
+              <tr data-subject="math"><th scope="row">מתמטיקה</th><td>חמישי</td><td><time datetime="2027-01-07" dir="ltr">7.1.27</time></td></tr>
             </tbody>
           </table>
         </div>
@@ -110,27 +110,32 @@
       </section>
 
       <section class="exam-list" aria-label="בחירת מקצוע">
-        <a class="exam-card" data-exam-date="2026-11-26" href="subject.html?subject=math">
+        <a class="exam-card" href="subject.html?subject=math">
           <img class="subject-art" src="assets/exam-sheet.png" alt="" width="112" height="112">
-          <span class="exam-copy"><strong>מתמטיקה</strong><small>מבחן 26.11 · 24 שאלות לתרגול</small></span>
+          <span class="exam-copy"><strong>מתמטיקה</strong><small>24 שאלות לתרגול</small></span>
           <span class="exam-arrow" aria-hidden="true">←</span>
         </a>
-        <a class="exam-card" data-exam-date="2026-10-29" href="subject.html?subject=hebrew">
+        <a class="exam-card" href="subject.html?subject=hebrew">
           <img class="subject-art" src="assets/books.png" alt="" width="112" height="112">
           <span class="exam-copy"><strong>עברית</strong><small>2 גרסאות זמינות</small></span>
           <span class="exam-arrow" aria-hidden="true">←</span>
         </a>
-        <a class="exam-card" data-exam-date="2026-11-02" href="subject.html?subject=physics">
+        <a class="exam-card" href="subject.html?subject=physics">
           <img class="subject-art" src="assets/atom.png" alt="" width="112" height="112">
           <span class="exam-copy"><strong>פיזיקה</strong><small>תרגול מדידות · 4 נושאים</small></span>
           <span class="exam-arrow" aria-hidden="true">←</span>
         </a>
-        <a class="exam-card" href="subject.html?subject=english" data-exam-date="2026-11-09">
-          <img class="subject-art" src="assets/books.png" alt="" width="112" height="112">
-          <span class="exam-copy"><strong>אנגלית</strong><small>מבחן 9.11 · 20 שאלות לתרגול</small></span>
+        <a class="exam-card" href="subject.html?subject=science">
+          <img class="subject-art" src="assets/atom.png" alt="" width="112" height="112">
+          <span class="exam-copy"><strong>מדעים</strong><small>מסה, נפח ומצבי צבירה · 15 שאלות</small></span>
           <span class="exam-arrow" aria-hidden="true">←</span>
         </a>
-        <a class="exam-card" href="subject.html?subject=bible" data-exam-date="2026-11-19">
+        <a class="exam-card" href="subject.html?subject=english">
+          <img class="subject-art" src="assets/books.png" alt="" width="112" height="112">
+          <span class="exam-copy"><strong>אנגלית</strong><small>20 שאלות לתרגול</small></span>
+          <span class="exam-arrow" aria-hidden="true">←</span>
+        </a>
+        <a class="exam-card" href="subject.html?subject=bible">
           <img class="subject-art" src="assets/books.png" alt="" width="112" height="112">
           <span class="exam-copy"><strong>תנ״ך</strong><small>שמואל א׳, פרקים א׳–ב׳ · 20 שאלות לתרגול</small></span>
           <span class="exam-arrow" aria-hidden="true">←</span>

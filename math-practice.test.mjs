@@ -11,7 +11,7 @@ const quizIds = ['math-coordinates', 'math-signed', 'math-area', 'math-geometry'
 
 test('the November math calendar entry links to all four practice sets', () => {
   const home = read('index.html');
-  assert.match(home, /<tr><th scope="row"><a href="subject.html\?subject=math">.*?<\/a><\/th><td>חמישי<\/td><td><time datetime="2026-11-26"/);
+  assert.match(home, /<tr data-subject="math"><th scope="row"><a href="subject.html\?subject=math">.*?<\/a><\/th><td>חמישי<\/td><td><time datetime="2026-11-26"/);
   assert.doesNotMatch(home, /datetime="2026-11-24"/);
   assert.deepEqual(content.quizzes.filter(q => q.subject_id === 'math').map(q => q.id), quizIds);
   assert.ok(content.exams.every(exam => exam.subject_id !== 'math'));

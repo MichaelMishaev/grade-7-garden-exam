@@ -25,7 +25,7 @@ test('migrate, seed twice, verify, store a submission, read content', { skip: !u
     assert.ok(Object.values(second).every((r) => r.inserted === 0 && r.updated === 0));
     assert.deepEqual(await verify(sql), []);
     assert.deepEqual((await sql`SELECT id, code FROM exams ORDER BY id`).map((r) => [r.id, r.code]),
-      [['bible-v1-samuel', 'BIB-001'], ['english-v1-practice', 'ENG-001'], ['hebrew-v1-garden', 'HEB-001'], ['hebrew-v2-library', 'HEB-002'], ['physics-v1-assessment', 'PHY-001']]);
+      [['bible-v1-samuel', 'BIB-001'], ['english-v1-practice', 'ENG-001'], ['hebrew-v1-garden', 'HEB-001'], ['hebrew-v2-library', 'HEB-002'], ['physics-v1-assessment', 'PHY-001'], ['science-v1-measurements', 'SCI-001']]);
     // a code is unique, and verify reports a changed one
     await assert.rejects(sql`UPDATE exams SET code = 'HEB-001' WHERE id = 'hebrew-v2-library'`);
     await sql`UPDATE exams SET code = 'HEB-009' WHERE id = 'hebrew-v2-library'`;

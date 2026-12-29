@@ -25,6 +25,36 @@ if (typeof document !== 'undefined') {
   });
   const rows = [...upcoming.rows].sort((a, b) =>
     a.querySelector('time').dateTime.localeCompare(b.querySelector('time').dateTime));
+  const datesBySubject = new Map();
+  for (const row of rows) {
+    const subject = row.dataset.subject;
+    if (!subject) continue;
+    if (!datesBySubject.has(subject)) datesBySubject.set(subject, []);
+    datesBySubject.get(subject).push(row.querySelector('time').dateTime);
+  }
+  const cardList = document.querySelector('.exam-list');
+  const cards = [...cardList.querySelectorAll('.exam-card')].map(card => ({
+    card, dates: datesBySubject.get(new URL(card.href).searchParams.get('subject')) ?? []
+  }));
+
+  function refreshExamCards(today) {
+    const focus = document.activeElement;
+    const entries = cards.map(({ card, dates }) => {
+      const date = dates.find(date => date >= today) ?? dates.at(-1);
+      if (date) card.dataset.examDate = date;
+      return { card, date, past: date < today };
+    });
+    entries.sort((a, b) => {
+      if (!a.date || !b.date) return Number(Boolean(b.date)) - Number(Boolean(a.date));
+      if (a.past !== b.past) return Number(a.past) - Number(b.past);
+      return a.past ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
+    });
+    entries.forEach(({ card }, index) => {
+      if (cardList.children[index] !== card) cardList.insertBefore(card, cardList.children[index]);
+    });
+    if (cardList.contains(focus) && document.activeElement !== focus) focus.focus({ preventScroll: true });
+    document.dispatchEvent(new Event('exam-cards-ready'));
+  }
   let displayedDate;
 
   function refreshCalendar() {
@@ -47,6 +77,7 @@ if (typeof document !== 'undefined') {
     document.getElementById('calendar-empty').hidden = upcoming.rows.length > 0;
     document.getElementById('calendar-past').hidden = past.rows.length === 0;
     document.getElementById('calendar-past-count').textContent = past.rows.length;
+    refreshExamCards(today);
   }
 
   refreshCalendar();

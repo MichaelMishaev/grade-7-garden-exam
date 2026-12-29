@@ -129,7 +129,7 @@ test('unknown exam values are rejected before anything is sent', () => withServe
     assert.deepEqual(await response.json(), { error: 'Unknown exam' });
   }
   assert.equal(calls.length, 0);
-  assert.deepEqual(Object.keys(exams), ['hebrew-v1-garden', 'hebrew-v2-library', 'physics-v1-assessment', 'bible-v1-samuel', 'english-v1-practice']);
+  assert.deepEqual(Object.keys(exams), ['hebrew-v1-garden', 'hebrew-v2-library', 'physics-v1-assessment', 'bible-v1-samuel', 'science-v1-measurements', 'english-v1-practice']);
 }));
 
 test('physics idempotency key is stable per payload, per student, and never equal to the garden key', () => withServer(async ({ submit, calls }) => {
@@ -185,7 +185,7 @@ test('physics email render: title, subtitle, marks, pending labels and escaping'
 // docs/TESTING.md §1, §6, §8: permanent test codes, attempt numbers, and the full email content.
 test('every table exam has a unique permanent code, shown in the subject, the text and the html with the attempt number', () => withServer(async ({ submit, calls }) => {
   assert.deepEqual(Object.fromEntries(Object.entries(exams).map(([id, e]) => [id, e.code])),
-    { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001' });
+    { 'hebrew-v1-garden': 'HEB-001', 'hebrew-v2-library': 'HEB-002', 'physics-v1-assessment': 'PHY-001', 'english-v1-practice': 'ENG-001', 'bible-v1-samuel': 'BIB-001', 'science-v1-measurements': 'SCI-001' });
   assert.equal(new Set(Object.values(exams).map((e) => e.code)).size, Object.keys(exams).length);
   const library = { ...legacyPayloads[1], exam: 'hebrew-v2-library', attempt: 3 };
   assert.equal((await submit(library)).status, 200);
@@ -279,3 +279,32 @@ test('Bible: rejects incomplete or oversized submissions, then uses the shared t
   assert.match(bible.body.subject, /BIB-001/);
   assert.match(bible.body.text, /^20\./m);
 }, { db: null }));
+
+test('Science: grades all 15 questions and uses the existing teacher email pipeline', () => withServer(async ({ submit, calls, stored }) => {
+  const exam = 'science-v1-measurements';
+  const rows = extractContent().questions.filter(q => q.exam_id === exam);
+  const answers = rows.toReversed().map(q => ({
+    questionId: q.id,
+    question: q.prompt,
+    answer: q.choices ? q.choices[q.correct] : String(q.correct.value),
+    correct: false
+  }));
+  const payload = { exam, name: 'Science QA', attempt: 2, resultToken: '0123456789abcdef0123456789abcdef', answers };
+  for (const invalid of [answers.slice(1), [...answers, answers[0]]]) {
+    assert.equal((await submit({ ...payload, answers: invalid })).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await submit(legacyPayloads[0])).status, 200);
+  const response = await submit(payload);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).grading.finalScore, 100);
+  const [legacy, science] = calls;
+  assert.equal(science.headers.Authorization, legacy.headers.Authorization);
+  assert.equal(science.body.from, legacy.body.from);
+  assert.deepEqual(science.body.to, legacy.body.to);
+  assert.match(science.headers['Idempotency-Key'], /^science-measurements-exam\/[0-9a-f]{64}$/);
+  assert.match(science.body.subject, /SCI-001 · ניסיון 2$/);
+  assert.match(science.body.text, /^15\./m);
+  assert.ok(science.body.text.includes('סיכום הכנה במדעים, מדידת נפח'));
+  assert.equal(stored.at(-1).examId, exam);
+}));

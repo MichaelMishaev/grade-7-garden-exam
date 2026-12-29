@@ -52,6 +52,10 @@ export const exams = Object.assign(Object.create(null), {
     code: 'BIB-001', count: 20, idempotencyPrefix: 'bible-exam', subject: 'תשובות למבחן תרגול בתנ״ך - כיתה ז׳',
     title: 'תשובות למבחן תרגול בתנ״ך', subtitle: 'שמואל א׳, פרקים א׳–ב׳ · כיתה ז׳2'
   },
+  'science-v1-measurements': {
+    code: 'SCI-001', count: 15, idempotencyPrefix: 'science-measurements-exam', subject: 'תשובות למבחן תרגול במדעים - כיתה ז׳',
+    title: 'תשובות למבחן תרגול במדעים', subtitle: 'מסה, נפח ומצבי צבירה · כיתה ז׳'
+  },
   'english-v1-practice': {
     code: 'ENG-001', count: 20, idempotencyPrefix: 'english-exam', subject: 'תשובות למבחן תרגול באנגלית - כיתה ז׳',
     title: 'תשובות למבחן תרגול באנגלית', subtitle: 'אנגלית · כיתה ז׳2 · שי עגנון, נתניה'

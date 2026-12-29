@@ -364,6 +364,26 @@
             ]
           }]
         }]
+      },
+      science: {
+        title: 'מדעים',
+        description: 'מבחן תרגול לכיתה ז׳ על מסה, נפח, מצבי צבירה והמרת יחידות.',
+        variants: [{
+          id: 'science-v1-measurements', title: 'מסה, נפח ומצבי צבירה',
+          detail: 'שאלות בחירה, נכון או לא נכון וחישובים קצרים', count: '15 שאלות', href: 'science-measurements-exam.html',
+          references: [{
+            id: 'science-measurements-study', kind: 'passage', title: 'סיכום הכנה במדעים',
+            url: 'science-measurements-exam.html#article', attribution: 'לפי נושאי הלימוד שעל הלוח',
+            parts: [
+              { part: 'מסה', title: 'מסה ויחידות מסה' },
+              { part: 'נפח', title: 'נפח ויחידות נפח' },
+              { part: 'מצבי צבירה', title: 'מוצק, נוזל וגז' },
+              { part: 'המרת יחידות מידה', title: 'קילוגרמים וגרמים, ליטרים ומיליליטרים' },
+              { part: 'מדידת מסה', title: 'מדידת מסה של מוצק, נוזל וגז' },
+              { part: 'מדידת נפח', title: 'מדידת נפח של מוצק, נוזל וגז' }
+            ]
+          }]
+        }]
       }
     };
     const examDates = {
@@ -384,7 +404,7 @@
     document.title = `${subject.title} · ${isMath ? 'הכנה למבחן' : 'גרסאות המבחן'} | PrepX`;
     document.getElementById('subject-title').textContent = subject.title;
     document.getElementById('subject-description').textContent = subject.description;
-    document.getElementById('subject-art').src = isPhysics ? 'assets/atom.png' : isMath ? 'assets/exam-sheet.png' : 'assets/books.png';
+    document.getElementById('subject-art').src = (isPhysics || subjectKey === 'science') ? 'assets/atom.png' : isMath ? 'assets/exam-sheet.png' : 'assets/books.png';
     if (subject.quizzes) {
       document.getElementById('practice-section').hidden = false;
       document.querySelector('#practice-section .quiz-list').innerHTML = subject.quizzes.map(([id, title, detail, number]) => `<a class="quiz-row" href="practice.html?quiz=${id}"><span class="arrow" aria-hidden="true">←</span><span class="lesson-number" aria-hidden="true">${number}</span><span class="quiz-copy"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)} · ${quizCounts[id]} שאלות</small><span class="practice-action">מתחילים לענות <span aria-hidden="true">←</span></span></span><span class="quiz-icon" aria-hidden="true">?</span></a>`).join('');
